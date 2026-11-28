@@ -150,6 +150,16 @@ class Strategy(ABC):
             summary.append("No higher-return stock was skipped because of the sector rule.")
         weights = "/".join(f"{w * 100:.0f}" for w in self.weights)
         summary.append(f"The weights {weights} are then assigned {direction} {measure} first.")
+        sectors = [rows.at[t, "sector"] for t in selection.tickers]
+        shared = next((s for s in sectors if sectors.count(s) > 1), None)
+        if shared is not None:
+            combined = sum(w for s, w in zip(sectors, selection.weights) if s == shared)
+            if len(set(pool["sector"])) == 3:
+                where = pool_name if selection.widened_with else f"{self.profile} risk band"
+                lead = f"The {where} contains only three sectors, so two of the four stocks must share one"
+            else:
+                lead = "Two of the four stocks share a sector"
+            summary.append(f"{lead}: the two {shared} stocks together make up {combined:.2%} of the portfolio.")
         return reasons, " ".join(summary)
 
     @abstractmethod

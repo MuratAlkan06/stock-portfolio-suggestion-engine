@@ -147,7 +147,9 @@ def test_explain_conservative_reason_and_summary():
     assert summary == (
         "The Conservative profile starts from the Conservative band: the 4 lowest-volatility stocks of the 12 "
         "in the universe (volatility 10.00% to 13.00%). " + SECTOR_RULE + " No higher-return stock was skipped "
-        "because of the sector rule. The weights 30/25/25/20 are then assigned lowest volatility first.")
+        "because of the sector rule. The weights 30/25/25/20 are then assigned lowest volatility first. The "
+        "Conservative risk band contains only three sectors, so two of the four stocks must share one: the two S1 "
+        "stocks together make up 50.00% of the portfolio.")
 
 
 def test_explain_growth_weights_by_return():
@@ -214,6 +216,75 @@ def test_explain_without_widening_does_not_mention_it():
         strategy = get_strategy(profile)
         reasons, summary = strategy.explain(SPREAD, strategy.select(SPREAD))
         assert "widen" not in summary and all("widen" not in r for r in reasons)
+
+
+def test_explain_shared_sector_in_a_pool_with_four_sectors():
+    # Growth pool is the six named stocks: sectors S1-S4. Picks A, B, C, D; A and C share S1 (40% + 20%).
+    table = make_table(filler(0, 12) + [
+        ("A", "S1", 0.5), ("B", "S2", 0.4), ("C", "S1", 0.3), ("D", "S3", 0.2), ("E", "S4", 0.1), ("F", "S4", 0.0),
+    ])
+    strategy = GrowthStrategy()
+    selection = strategy.select(table)
+    assert selection.tickers == ("A", "B", "C", "D")
+    _, summary = strategy.explain(table, selection)
+    assert summary.endswith(" Two of the four stocks share a sector: the two S1 stocks together make up 60.00% "
+                            "of the portfolio.")
+    assert "only three sectors" not in summary and "must" not in summary
+
+
+@pytest.mark.parametrize("strategy, rows, sentence", [
+    # Picks T1, T2, H1, E1: Tech gets 30% + 25%.
+    (ConservativeStrategy(), [("T1", "Tech", 0.50), ("T2", "Tech", 0.40), ("T3", "Tech", 0.30),
+                              ("H1", "Health", 0.20), ("H2", "Health", 0.10), ("E1", "Energy", 0.00)]
+     + filler(6, 12),
+     "The Conservative risk band contains only three sectors, so two of the four stocks must share one: the two "
+     "Tech stocks together make up 55.00% of the portfolio."),
+    # Picks B0, B1, B2, B3 by return: S1 gets 35% + 20%.
+    (BalancedStrategy(), filler(0, 4) + [("B0", "S1", 0.4), ("B1", "S2", 0.3), ("B2", "S1", 0.2),
+                                         ("B3", "S3", 0.1)] + filler(8, 4),
+     "The Balanced risk band contains only three sectors, so two of the four stocks must share one: the two S1 "
+     "stocks together make up 55.00% of the portfolio."),
+])
+def test_explain_shared_sector_in_a_band_with_three_sectors(strategy, rows, sentence):
+    table = make_table(rows)
+    selection = strategy.select(table)
+    assert selection.widened_with == ()
+    _, summary = strategy.explain(table, selection)
+    assert summary.endswith(" " + sentence)
+
+
+@pytest.mark.parametrize("strategy, rows, sentence", [
+    # Band has S1 and S2 only; B0 (S1) and B1 (S3) are added. Picks A0, A1, A2, B1: S1 gets 30% + 25%.
+    (ConservativeStrategy(), [("A0", "S1", 0.9), ("A1", "S1", 0.8), ("A2", "S2", 0.7), ("A3", "S2", 0.6),
+                              ("B0", "S1", 0.5), ("B1", "S3", 0.4)] + filler(6, 6),
+     "The widened Conservative pool contains only three sectors, so two of the four stocks must share one: the two "
+     "S1 stocks together make up 55.00% of the portfolio."),
+    # L (S3) is added. Picks B0, B1, B2, L: S1 gets 35% + 30%.
+    (BalancedStrategy(), filler(0, 3) + [("L", "S3", 0.0), ("B0", "S1", 0.4), ("B1", "S1", 0.3), ("B2", "S2", 0.2),
+                                         ("B3", "S2", 0.1), ("H", "S4", 0.9)] + filler(9, 3),
+     "The widened Balanced pool contains only three sectors, so two of the four stocks must share one: the two S1 "
+     "stocks together make up 65.00% of the portfolio."),
+    # L (S3) is added. Picks G0, G1, G2, L: S1 gets 40% + 30%.
+    (GrowthStrategy(), filler(0, 7) + [("L", "S3", 0.0), ("G0", "S1", 0.4), ("G1", "S1", 0.3), ("G2", "S2", 0.2),
+                                       ("G3", "S2", 0.1)],
+     "The widened Growth pool contains only three sectors, so two of the four stocks must share one: the two S1 "
+     "stocks together make up 70.00% of the portfolio."),
+])
+def test_explain_shared_sector_in_a_widened_pool_with_three_sectors(strategy, rows, sentence):
+    table = make_table(rows)
+    selection = strategy.select(table)
+    assert selection.widened_with
+    _, summary = strategy.explain(table, selection)
+    assert summary.endswith(" " + sentence)
+    assert "risk band" not in summary
+
+
+def test_explain_four_different_sectors_has_no_shared_sector_sentence():
+    for strategy in (BalancedStrategy(), GrowthStrategy()):
+        selection = strategy.select(SPREAD)
+        assert len({SPREAD.set_index("ticker").at[t, "sector"] for t in selection.tickers}) == 4
+        _, summary = strategy.explain(SPREAD, selection)
+        assert "share" not in summary and "together make up" not in summary
 
 
 @pytest.mark.parametrize("n, expected", [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"),
