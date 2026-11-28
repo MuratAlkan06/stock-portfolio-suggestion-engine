@@ -4,7 +4,7 @@ from decimal import Decimal
 import pandas as pd
 import pytest
 
-from strategies import (BalancedStrategy, ConservativeStrategy, GrowthStrategy, assign_bands,
+from strategies import (BalancedStrategy, ConservativeStrategy, GrowthStrategy, _ordinal, assign_bands,
                         get_strategy)
 
 
@@ -128,3 +128,95 @@ def test_get_strategy():
     assert isinstance(get_strategy("Growth"), GrowthStrategy)
     with pytest.raises(ValueError):
         get_strategy("Aggressive")
+
+
+SECTOR_RULE = ("Stocks in the pool are taken by historical return, highest first, under a sector rule: at most "
+               "two stocks from one sector, and a second stock from a sector only while no other sector has two, "
+               "so the four picks come from at least three sectors.")
+
+
+def test_explain_conservative_reason_and_summary():
+    strategy = ConservativeStrategy()
+    reasons, summary = strategy.explain(SPREAD, strategy.select(SPREAD))
+    assert len(reasons) == 4 and [r.split()[0] for r in reasons] == ["C0", "C1", "C2", "C3"]
+    assert reasons[0] == (
+        "C0 (S1) is in the Conservative band. Its volatility is 10.00%. Its historical return of 1.00% ranks "
+        "4th of 4 in the Conservative pool, and the sector rule allowed it. It gets 30.00% because "
+        "Conservative weights are assigned lowest volatility first and it has the lowest volatility of the "
+        "four picks.")
+    assert summary == (
+        "The Conservative profile starts from the Conservative band: the 4 lowest-volatility stocks of the 12 "
+        "in the universe (volatility 10.00% to 13.00%). " + SECTOR_RULE + " No higher-return stock was skipped "
+        "because of the sector rule. The weights 30/25/25/20 are then assigned lowest volatility first.")
+
+
+def test_explain_growth_weights_by_return():
+    strategy = GrowthStrategy()
+    reasons, summary = strategy.explain(SPREAD, strategy.select(SPREAD))
+    assert reasons[3] == (
+        "G2 (S1) is in the Growth band. Its volatility is 20.00%. Its historical return of -20.00% ranks "
+        "4th of 4 in the Growth pool, and the sector rule allowed it. It gets 10.00% because Growth weights "
+        "are assigned highest historical return first and it has the 4th-highest historical return of the "
+        "four picks.")
+    assert "the 4 highest-volatility stocks of the 12 in the universe (volatility 18.00% to 21.00%)" in summary
+    assert summary.endswith("The weights 40/30/20/10 are then assigned highest historical return first.")
+
+
+def test_explain_names_stocks_skipped_by_the_sector_rule():
+    table = make_table([
+        ("T1", "Tech", 0.50), ("T2", "Tech", 0.40), ("T3", "Tech", 0.30),
+        ("H1", "Health", 0.20), ("H2", "Health", 0.10), ("E1", "Energy", 0.00),
+    ] + filler(6, 12))
+    strategy = ConservativeStrategy()
+    _, summary = strategy.explain(table, strategy.select(table))
+    assert ("Higher-return stocks skipped because of the sector rule: T3 (Tech, return 30.00%): Tech already "
+            "had two picks; H2 (Health, return 10.00%): Health already had one pick and Tech already had two."
+            ) in summary
+
+
+def test_explain_widened_pool_names_added_stocks_and_marks_picks_from_outside_the_band():
+    # B0 and B1 are added; B0 is skipped by the sector rule, B1 (Balanced band) is picked.
+    table = make_table([
+        ("A0", "S1", 0.9), ("A1", "S1", 0.8), ("A2", "S2", 0.7), ("A3", "S2", 0.6),
+        ("B0", "S1", 0.5), ("B1", "S3", 0.4),
+    ] + filler(6, 6))
+    strategy = ConservativeStrategy()
+    selection = strategy.select(table)
+    reasons, summary = strategy.explain(table, selection)
+    assert "B0 (Balanced band) and B1 (Balanced band) were added to the pool" in summary
+    assert "Picked from outside the Conservative band: B1." in summary
+    assert ("A3 (S2, return 60.00%): S2 already had one pick and S1 already had two; "
+            "B0 (S1, return 50.00%): S1 already had two picks.") in summary
+    assert reasons[3] == (
+        "B1 (S3) is in the Balanced band, outside the Conservative band, and was added to the pool by "
+        "widening. Its volatility is 15.00%. Its historical return of 40.00% ranks 6th of 6 in the widened "
+        "Conservative pool, and the sector rule allowed it. It gets 20.00% because Conservative weights are "
+        "assigned lowest volatility first and it has the 4th-lowest volatility of the four picks.")
+    assert all("outside" not in reason for reason in reasons[:3])
+
+
+def test_explain_widened_toward_lower_volatility():
+    table = make_table(filler(0, 3) + [
+        ("L", "S3", 0.0),
+        ("B0", "S1", 0.4), ("B1", "S1", 0.3), ("B2", "S2", 0.2), ("B3", "S2", 0.1),
+        ("H", "S4", 0.9),
+    ] + filler(9, 3))
+    strategy = BalancedStrategy()
+    reasons, summary = strategy.explain(table, strategy.select(table))
+    assert "lower volatility first" in summary
+    assert "L (Conservative band) was added to the pool" in summary
+    assert "Picked from outside the Balanced band: L." in summary
+    assert reasons[3].startswith("L (S3) is in the Conservative band, outside the Balanced band")
+
+
+def test_explain_without_widening_does_not_mention_it():
+    for profile in ("Conservative", "Balanced", "Growth"):
+        strategy = get_strategy(profile)
+        reasons, summary = strategy.explain(SPREAD, strategy.select(SPREAD))
+        assert "widen" not in summary and all("widen" not in r for r in reasons)
+
+
+@pytest.mark.parametrize("n, expected", [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"),
+                                         (12, "12th"), (13, "13th"), (21, "21st"), (22, "22nd")])
+def test_ordinal(n, expected):
+    assert _ordinal(n) == expected
