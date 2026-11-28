@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import logging
 from pathlib import Path
 
@@ -104,3 +105,48 @@ def test_download_raises_when_yfinance_logs_a_rate_limit(monkeypatch):
     monkeypatch.setattr(fetch.yf, "download", fake)
     with pytest.raises(YFRateLimitError):
         fetch.download()
+
+
+def full_info():
+    return {t: {"name": f"{t} Inc.", "sector": s, "industry": "Something"} for t, s in fetch.EXPECTED_SECTORS.items()}
+
+
+def test_missing_info():
+    info = full_info()
+    info["KO"]["industry"] = None
+    info["V"]["sector"] = ""
+    info["V"]["name"] = None
+    assert fetch.missing_info(info) == [("V", ["name", "sector"]), ("KO", ["industry"])]
+    assert fetch.missing_info(full_info()) == []
+
+
+def fake_fetch(monkeypatch, tmp_path, info):
+    monkeypatch.setattr(fetch, "download", download_frame)
+    monkeypatch.setattr(fetch, "company_info", lambda ticker: info[ticker])
+    monkeypatch.setattr(fetch, "SNAPSHOT_DIR", tmp_path / "snapshot")
+    return tmp_path / "snapshot"
+
+
+def test_main_exits_before_writing_when_company_info_is_missing(monkeypatch, tmp_path):
+    info = full_info()
+    info["KO"]["industry"] = None
+    snapshot = fake_fetch(monkeypatch, tmp_path, info)
+    snapshot.mkdir()
+    (snapshot / "prices.csv").write_text("old prices")
+    (snapshot / "metadata.json").write_text("old metadata")
+    with pytest.raises(SystemExit) as exit_info:
+        fetch.main()
+    assert "KO: no industry" in str(exit_info.value.code)
+    assert (snapshot / "prices.csv").read_text() == "old prices"
+    assert (snapshot / "metadata.json").read_text() == "old metadata"
+
+
+def test_main_keeps_a_different_sector_as_a_warning(monkeypatch, tmp_path, capsys):
+    info = full_info()
+    info["XOM"]["sector"] = "Industrials"
+    snapshot = fake_fetch(monkeypatch, tmp_path, info)
+    fetch.main()
+    assert "WARNING: XOM sector on Yahoo is 'Industrials'" in capsys.readouterr().out
+    metadata = json.loads((snapshot / "metadata.json").read_text())
+    assert metadata["tickers"]["XOM"]["sector"] == "Industrials"
+    assert (snapshot / "prices.csv").is_file()

@@ -31,8 +31,8 @@ FIRST_CLOSE = "2025-10-31"
 LAST_CLOSE = "2026-10-30"
 REQUEST_END = "2026-10-31"  # yfinance treats end as exclusive
 
-# With auto_adjust=False yfinance returns Yahoo's "Adj Close" column (adjusted for splits
-# and dividends) next to the raw "Close". The snapshot stores "Adj Close" only.
+# With auto_adjust=False yfinance returns Yahoo's "Close" (split-adjusted, not raw) and
+# "Adj Close" (split- and dividend-adjusted). The snapshot stores "Adj Close" only.
 AUTO_ADJUST = False
 PRICE_COLUMN = "Adj Close"
 SPLIT_COLUMN = "Stock Splits"  # present because actions=True
@@ -137,6 +137,16 @@ def company_info(ticker):
             "industry": info.get("industry")}
 
 
+def missing_info(info):
+    """(ticker, [missing fields]) for every ticker whose name, sector or industry Yahoo did not return."""
+    found = []
+    for ticker, fields in info.items():
+        absent = [field for field in ("name", "sector", "industry") if not fields.get(field)]
+        if absent:
+            found.append((ticker, absent))
+    return found
+
+
 def sector_mismatches(info):
     """(ticker, expected, fetched) for every fetched sector that differs from EXPECTED_SECTORS."""
     return [(ticker, EXPECTED_SECTORS[ticker], fields["sector"])
@@ -165,6 +175,10 @@ def main():
             print(f"SPLIT {ticker}: ratio {event['ratio']} on {event['date']}")
 
     info = {ticker: company_info(ticker) for ticker in prices.columns}
+    absent = missing_info(info)
+    if absent:
+        details = "; ".join(f"{ticker}: no {', '.join(fields)}" for ticker, fields in absent)
+        sys.exit(f"ERROR: Yahoo returned incomplete company info ({details}). No snapshot written.")
     for ticker, expected, fetched in sector_mismatches(info):
         print(f"WARNING: {ticker} sector on Yahoo is {fetched!r}, expected {expected!r}. Saving Yahoo's value.")
 
