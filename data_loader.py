@@ -7,7 +7,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 DEFAULT_SNAPSHOT_DIR = ROOT / "data" / "snapshot"
 REQUIRED_KEYS = ("download_date", "yfinance_version", "window", "adjustment",
-                 "tickers", "splits", "dropped", "notes")
+                 "tickers", "splits", "notes")
 
 
 class SnapshotError(Exception):

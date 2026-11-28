@@ -28,7 +28,6 @@ def write_snapshot(folder):
         "tickers": {t: {"name": f"{t} Inc.", "sector": SECTORS[i % 4], "industry": "Test"}
                     for i, t in enumerate(TICKERS)},
         "splits": {},
-        "dropped": {},
         "notes": [],
     }
     (folder / "metadata.json").write_text(json.dumps(metadata))

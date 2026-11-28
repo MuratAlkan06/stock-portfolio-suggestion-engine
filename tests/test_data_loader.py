@@ -17,7 +17,6 @@ def write_snapshot(folder, prices=PRICES_CSV, **overrides):
         "tickers": {"AAA": {"name": "Aaa Inc.", "sector": "Technology", "industry": "Software"},
                     "BBB": {"name": "Bbb Corp.", "sector": "Energy", "industry": "Oil & Gas"}},
         "splits": {},
-        "dropped": {},
         "notes": [],
     }
     metadata.update(overrides)
@@ -32,6 +31,12 @@ def test_load_valid_snapshot(tmp_path):
     assert list(prices.index) == ["2025-10-31", "2025-11-03", "2025-11-04"]
     assert prices.loc["2025-11-03", "AAA"] == 11.0
     assert metadata["tickers"]["BBB"]["sector"] == "Energy"
+
+
+def test_load_snapshot_with_the_old_dropped_field(tmp_path):
+    # Snapshots written before the fetch script stopped dropping tickers have "dropped": {}.
+    prices, metadata = load_snapshot(write_snapshot(tmp_path, dropped={}))
+    assert list(prices.columns) == ["AAA", "BBB"] and metadata["dropped"] == {}
 
 
 def test_missing_snapshot(tmp_path):

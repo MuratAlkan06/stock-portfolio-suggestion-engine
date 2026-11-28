@@ -2,7 +2,8 @@
 
 Downloads daily prices for the 20-stock universe from Yahoo Finance through yfinance
 in one batched yf.download call, reads each company's name, sector and industry, and
-writes data/snapshot/prices.csv and data/snapshot/metadata.json.
+writes data/snapshot/prices.csv and data/snapshot/metadata.json. If any ticker's prices or company
+details are incomplete it stops with an error and writes nothing.
 
 Run from the repository root:  python scripts/fetch_snapshot.py
 """
@@ -164,10 +165,13 @@ def main():
     if problem:
         sys.exit(f"ERROR: {problem} No snapshot written.")
 
-    dropped = incomplete_tickers(prices)
-    for ticker, days in dropped.items():
-        print(f"DROPPED {ticker}: no adjusted close on {days} of {len(prices)} trading days")
-    prices = prices.drop(columns=list(dropped))
+    incomplete = incomplete_tickers(prices)
+    if incomplete:
+        details = "; ".join(f"{ticker}: download failed" if days == len(prices)
+                            else f"{ticker}: no adjusted close on {days} of {len(prices)} trading days"
+                            for ticker, days in incomplete.items())
+        sys.exit(f"ERROR: Yahoo returned incomplete prices ({details}). "
+                 "Every ticker needs an adjusted close on every trading day. No snapshot written.")
 
     splits = splits_in_window(data)
     for ticker, events in splits.items():
@@ -192,7 +196,6 @@ def main():
                        "meaning": "Yahoo adjusted close, adjusted for splits and dividends"},
         "tickers": info,
         "splits": splits,
-        "dropped": dropped,
         "notes": NOTES,
     }
     SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
