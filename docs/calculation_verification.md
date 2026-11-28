@@ -4,11 +4,12 @@
 
 This document checks the numbers the app shows against a separate calculation that does not use the project's code.
 
-- Independent calculation: a separate script that uses only the Python standard library (csv, json, math, statistics, decimal, fractions). It reads the same snapshot files (data/snapshot/prices.csv and metadata.json) and applies the rules written in the README. It imports no project module and no pandas. The script is not kept in the repository.
-- App numbers were collected in two ways: (1) by calling the project's functions in a separate process, and (2) from the page rendered by the running app. For (2) the app was started as a local server and driven by a headless browser for all three profiles, once normally and once with all non-local network access blocked by the operating system; Streamlit's AppTest was used as a second reader of the page.
+- Independent calculation: a separate script that uses only the Python standard library (csv, json, math, decimal, fractions, datetime). It reads the same snapshot files (data/snapshot/prices.csv and metadata.json) and applies the rules written in the README. It imports no project module and no pandas. The script is not kept in the repository.
+- App numbers were collected in two ways: (1) by calling the project's functions in a separate process, and (2) from the page rendered by the running app. For (2) the app was started as a local server and driven by a headless browser for all three profiles, with all non-local network access blocked by the operating system for both the server and the browser; Streamlit's AppTest was used as a second reader of the page, also with the network blocked.
 - Snapshot: downloaded on 2026-11-27; window 2025-10-31 to 2026-10-30; 251 trading days; 20 tickers; adjusted closes.
 - Adjusted price levels depend on the download date: Yahoo rescales earlier adjusted closes whenever a later dividend or split is applied. The figures below belong to the snapshot downloaded on 2026-11-27; a snapshot downloaded on another date can give slightly different numbers.
-- Verification date: 2026-11-27.
+- Verification date: 2026-11-27. On that date the whole document was verified again from the start, after two changes to the project: the fetch script now stops and writes nothing when the data for any ticker is incomplete, and the explanation gained the shared-sector sentence (section 3.5). Every figure in sections 1 to 3.4 was recomputed and none changed.
+- Before and after the change: the previous version of the code (commit 7d26629) and the current version were both run on this snapshot. The three $10,000 portfolios are identical: the same four stocks in the same order, with the same weights, dollar amounts, returns and final values. The per-stock explanations are identical too, and each profile's summary is the previous text followed by the one new sentence. app.py, metrics.py, portfolio.py and validation.py are byte-identical to the previous version; in strategies.py the only change is ten lines added to the function that writes the explanation.
 
 Formulas checked:
 
@@ -127,25 +128,49 @@ Band in return order: AMD, LLY, MSFT, NVDA, AMZN, HD, TSLA. Walk: AMD picked; LL
 | Balanced | $4,320.98 + $3,703.70 + $2,469.13 + $1,851.86 | $12,345.67 | $18,453.40 | $17,715.50 | $1,234.57 | $11,111.10 | yes |
 | Growth | $4,938.27 + $3,703.70 + $2,469.13 + $1,234.57 | $12,345.67 | $19,580.21 | $17,359.60 | $1,234.57 | $11,111.10 | yes |
 
-The dollar allocations add up to the amount exactly. The same was true on the page for $100, $100.01, $333.33, $1,234.57, $9,999,999.99 and $10,000,000 with every profile, and in 240,042 generated cases run through the same functions the page uses.
+The dollar allocations add up to the amount exactly. The same was true on the page for $100, $100.01, $100.05, $333.33, $777.77, $1,234.57, $10,000.50, $1,234,567.89, $9,999,999.99 and $10,000,000 with every profile, and in 450,015 generated cases run through the same functions the page uses.
 
 Note on cents in the scenario: the loss is 10% of the amount rounded to cents, and the last holding takes the remainder so that the holding values add up to the remaining value. For amounts that are not round, the last holding can therefore differ by one or two cents from its own allocation x 0.90 (Conservative at $12,345.67: the page shows $2,222.21, and $2,469.13 x 0.90 = $2,222.22). The total loss and the remaining value are not affected.
+
+### 3.5 Shared-sector sentence
+
+When two of the four picks share a sector, the profile's explanation ends with one sentence that names the sector and the combined weight of the two stocks. If the pool the stocks were chosen from (the band, plus any stocks added by widening) has exactly three sectors, the sentence also says so, because four stocks from three sectors must share one. The independent script counted the sectors in each pool, found the two picks that share a sector and added their weights. No band was widened on this snapshot, so each pool is the band.
+
+| Profile | Sectors in the band (stocks) | Sectors | Picks that share a sector | Their weights | Sum (independent) | Page | Match |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Conservative | Utilities (DUK, SO); Consumer Defensive (KO, COST, PG); Healthcare (JNJ, PFE) | 3 | JNJ and PFE (Healthcare) | 25.00% + 20.00% | 45.00% | 45.00% | yes |
+| Balanced | Financial Services (BAC, JPM, V); Technology (AAPL); Energy (CVX, XOM) | 3 | XOM and CVX (Energy) | 35.00% + 30.00% | 65.00% | 65.00% | yes |
+| Growth | Consumer Cyclical (HD, AMZN, TSLA); Technology (MSFT, NVDA, AMD); Healthcare (LLY) | 3 | AMD and MSFT (Technology) | 40.00% + 20.00% | 60.00% | 60.00% | yes |
+
+Sentence shown by the app, the last sentence under "How the ... profile affected the result":
+
+- Conservative: "The Conservative risk band contains only three sectors, so two of the four stocks must share one: the two Healthcare stocks together make up 45.00% of the portfolio."
+- Balanced: "The Balanced risk band contains only three sectors, so two of the four stocks must share one: the two Energy stocks together make up 65.00% of the portfolio."
+- Growth: "The Growth risk band contains only three sectors, so two of the four stocks must share one: the two Technology stocks together make up 60.00% of the portfolio."
+
+- Result: for all three profiles the sentence expected from the independent numbers is word for word the sentence on the page, in the browser and in AppTest. It appears once per page, and it is the same for every amount tested, because the weights do not depend on the amount.
+- The other wordings do not occur on this snapshot. They were checked on synthetic universes run through the project's code and compared with a separate implementation of the rule. A band with four or more sectors and one repeated gives "Two of the four stocks share a sector: the two Alpha stocks together make up 60.00% of the portfolio." A band with exactly three sectors gives "The Growth risk band contains only three sectors, so two of the four stocks must share one: the two Alpha stocks together make up 60.00% of the portfolio." A widened pool with three sectors gives "The widened Growth pool contains only three sectors, so two of the four stocks must share one: the two Alpha stocks together make up 70.00% of the portfolio." Four picks from four different sectors, with or without widening, give no sentence.
+- In 6,007 synthetic universes (6,000 generated and 7 written by hand), three profiles each, 5,220 runs could not supply four stocks from three sectors, and the previous and the current version refused them alike. In the other 12,801 the result agreed with the separate implementation every time: no sentence 2,202 times, the "risk band" wording 3,661 times, the "widened pool" wording 4,719 times and the wording without "must share" 2,219 times. The percentage always equalled the sum of the two weights.
+- A widened pool never has a repeated sector together with four or more sectors: widening stops as soon as four stocks can be chosen, which is either at three sectors with one repeated or at four stocks from four sectors. This combination occurred 0 times in the 5,458 widened runs.
+- Nothing in the sentence is fixed in the code: strategies.py contains no sector name, ticker or percentage for it.
 
 ## 4. Acceptance criteria
 
 | # | Criterion | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | A valid amount and profile give a suggestion; each invalid input shows an error and no suggestion | PASS | Page read with AppTest: 17 valid inputs (including $10,000, 10,000.50, 100 and 10000000) gave a suggestion with every profile; 35 invalid inputs (blank, text, zero, negative, 99.99, 10000000.01 and others) each gave one inline error, only the analysis table and no stack trace. The browser gave the same result for 10 valid and 13 invalid inputs. |
+| 1 | A valid amount and profile give a suggestion; each invalid input shows an error and no suggestion | PASS | Page read with AppTest: 17 valid inputs (including $10,000, 10,000.50, 100 and 10000000) gave a suggestion with every profile; 44 invalid inputs (blank, text, zero, negative, 99.99, 10000000.01 and others) each gave one inline error, only the analysis table and no stack trace, with every profile. The browser gave the same result for 11 valid inputs and 6 invalid ones (blank, text, zero, negative, 99.99 and 10000000.01). |
 | 2 | The analysis table lists every stock with ticker, name, sector and a return matching an independent calculation to 4 dp | PASS | Section 2: 20 of 20 rows match; names and sectors are identical to metadata.json. |
-| 3 | Four distinct stocks from at least three sectors, all from the profile's band unless widening is reported | PASS | Section 3: each profile has four distinct stocks from three sectors, all inside its band. On four synthetic universes that force widening, the explanation said so and named the added stocks (103 checks, 0 failures). |
-| 4 | Percent allocations total 100% and dollar allocations total exactly the amount | PASS | Weights total 100.00% and dollars equal the amount on the page for ten amounts x three profiles; 240,042 generated cases, 0 mismatches. |
+| 3 | Four distinct stocks from at least three sectors, all from the profile's band unless widening is reported | PASS | Section 3: each profile has four distinct stocks from three sectors, all inside its band. On synthetic universes (section 3.5), all 12,801 selections had four distinct stocks from at least three sectors and equalled a separate implementation of the rule; in the 5,458 that needed widening the explanation said so and named the added stocks, and in the other 7,343 every pick was inside the band (0 failures). |
+| 4 | Percent allocations total 100% and dollar allocations total exactly the amount | PASS | Weights total 100.00% and dollars equal the amount on the page for twelve amounts x three profiles; 450,015 generated cases, 0 mismatches. |
 | 5 | Portfolio return = weighted sum of the four returns; final value = amount x (1 + portfolio return) | PASS | Section 3: 0.303454, 0.494726 and 0.585998 give $13,034.54, $14,947.26 and $15,859.98; independent, app functions and page agree. |
 | 6 | Equal-weight comparison shows return and final value for the same four stocks at 25% each | PASS | Section 3: 31.67% / $13,166.61, 43.50% / $14,349.57 and 40.61% / $14,061.29 on the page, equal to the independent figures. |
 | 7 | The scenario shows a loss of 10% of the amount and a remaining value of 90% | PASS | For $10,000 the page shows each holding's value, total loss $1,000.00 and remaining value $9,000.00, with the sentence that the loss is 10% whatever the weights are. |
-| 8 | Three different portfolios, each with a rule-based explanation; the app runs with the network disabled | PASS | The three profiles give three different sets of four stocks; every fact stated in the explanations (ranks, skipped stocks, band ranges) was recomputed and is true; with non-local network access blocked the page rendered all three profiles; the server listened on 127.0.0.1 only and the page requested nothing from any other host. |
+| 8 | Three different portfolios, each with a rule-based explanation; the app runs with the network disabled | PASS | The three profiles give three different sets of four stocks; every fact stated in the explanations (ranks, skipped stocks, band ranges, and the shared sector with its combined weight, section 3.5) was recomputed and is true; with non-local network access blocked the page rendered all three profiles; the server listened on 127.0.0.1 only and the page requested nothing from any other host. The 169 automated tests pass with no snapshot present and the network blocked. |
 
 ## 5. Scope and limits
 
 - The snapshot was taken as given: it was not downloaded again or compared with Yahoo. Its calendar was checked: 251 rows, no weekend rows, and the only weekdays without a row are the ten US market holidays in the window.
 - The results apply to this snapshot only (see the note on the download date above).
-- Pool widening does not occur on this snapshot, so it was checked on synthetic data only.
+- Pool widening does not occur on this snapshot, so it was checked on synthetic data only. The same holds for the wordings of the shared-sector sentence other than the one in section 3.5.
+- The fetch script was not run against Yahoo for this verification. Its change (stop with an error and write nothing if any ticker fails to download, lacks an adjusted close on any trading day, or has no name, sector or industry) was checked by running the unchanged script with the installed yfinance 1.8.0 against prepared responses, with the network blocked. In 20 failure situations, each tried with and without an existing snapshot, it exited with a non-zero status and wrote nothing, and an existing snapshot stayed byte-identical. Successful runs wrote all 20 tickers and the loader read the result. The script has no path left that leaves a ticker out.
+- The snapshot used here was written before that change. Its metadata still carries the old `dropped` entry, which is empty and which the loader now ignores. No ticker was missing from it, and the snapshot files were not changed by this verification.

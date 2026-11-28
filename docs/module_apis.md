@@ -18,7 +18,8 @@ Loads and validates the local snapshot written by `scripts/fetch_snapshot.py`.
 
 Constants: `ROOT` (the repository folder, where the module is), `DEFAULT_SNAPSHOT_DIR` (the `data/snapshot` folder
 in `ROOT`), `REQUIRED_KEYS` (the keys `metadata.json` must have: `download_date`, `yfinance_version`, `window`,
-`adjustment`, `tickers`, `splits`, `dropped`, `notes`).
+`adjustment`, `tickers`, `splits`, `notes`; other keys are ignored, such as `dropped` in snapshots written by
+earlier versions of the fetch script).
 
 ### `class SnapshotError(Exception)`
 
@@ -109,7 +110,10 @@ measure)` used in the explanation text, for example `("lowest", "volatility")`).
   and its rank within the pool, and its weight with the reason for that weight. `summary` is one paragraph: which
   volatility band the profile uses and its range, whether and how the pool was widened (naming the stocks added and
   the picks from outside the band), the sector rule, which higher-return stocks the sector rule skipped and why, and
-  how the weights are assigned. All text comes from fixed templates.
+  how the weights are assigned. When two picks share a sector, it ends with one sentence naming the sector and the
+  two picks' combined weight; if the pool used for selection (the band plus any stocks added by widening) has exactly
+  three sectors, that sentence also says the pool (the risk band, or the widened pool) contains only three sectors,
+  so two of the four stocks must share one. All text comes from fixed templates.
 - Errors: none for a `Selection` produced by `select` on the same table.
 
 `weight_order(self, picks)` (abstract)

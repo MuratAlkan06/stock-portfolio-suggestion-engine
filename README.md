@@ -9,10 +9,8 @@ It is a teaching project: there is no trading, no login and no live data, and th
 
 ## Team members
 
-- Team member 1 (placeholder)
-- Team member 2 (placeholder)
-- Team member 3 (placeholder)
-- Team member 4 (placeholder)
+- Murat Alkan
+- Vlad Kaplonskii
 
 ## Features
 
@@ -93,14 +91,17 @@ Cleaning and checks in the fetch script:
 
 1. Stop without writing anything if Yahoo still rate-limits after the retries, if the adjusted-close data is
    missing, or if the rows do not run exactly from 2025-10-31 to 2026-10-30.
-2. Drop (and log) any ticker without a complete daily series, that is, without an adjusted close on every trading
-   day of the window.
+2. Stop without writing anything if any ticker failed to download or lacks a complete daily series, that is, is
+   missing an adjusted close on any trading day of the window.
 3. Record any stock split inside the window in the metadata.
 4. Stop without writing anything if Yahoo returns no company name, sector or industry for a ticker.
 5. If a sector differs from the expected one above, print a warning and keep Yahoo's value.
 6. Write `prices.csv` (ISO dates, one adjusted-close column per ticker) and `metadata.json` (download date,
-   yfinance version, window, adjustment setting and column, per-ticker name, sector and industry, splits, dropped
-   tickers, notes).
+   yfinance version, window, adjustment setting and column, per-ticker name, sector and industry, splits, notes).
+
+When the script stops, it exits with an error message that names each affected ticker and the reason, and an
+existing snapshot is left unchanged. No ticker is ever left out, so every snapshot has all 20 stocks with complete
+prices and company details.
 
 The app checks the snapshot again when it loads it and shows a message asking you to run the fetch script if it is
 missing or invalid. In the snapshot downloaded on 2026-11-27 all 20 tickers had a complete series (251 trading
@@ -127,7 +128,8 @@ with one command.
 - Selection: inside the profile's band, stocks are taken by historical return, highest first (ties: lower
   volatility, then ticker). A stock is skipped if its sector already has two picks, or if its sector has one pick
   and another sector already has two. The walk stops at four stocks, which always come from at least three sectors.
-  Negative returns stay eligible.
+  Negative returns stay eligible. When two of the four stocks share a sector, the explanation names that sector and
+  their combined weight, and says when the pool has only three sectors, so that two stocks had to share one.
 - Widening: if the band cannot give four stocks this way, the pool grows one stock at a time with the nearest stock
   by volatility rank (towards lower volatility first, higher only when none is left) and the whole pool is walked
   again. The explanation says when this happens and names the added stocks.
@@ -154,3 +156,7 @@ Educational only. This is not financial advice. Past performance does not predic
 
 See also `AI_USE.md`, `docs/module_apis.md`, `docs/test_results.md`, `docs/calculation_verification.md` and
 `docs/screenshots/`.
+
+## License
+
+MIT, see `LICENSE`. The license covers the code only; the Yahoo Finance price data is not included in the repository.
