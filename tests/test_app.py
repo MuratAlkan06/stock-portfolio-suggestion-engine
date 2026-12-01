@@ -115,6 +115,21 @@ def test_disclaimer_shows_source_window_and_download_date(monkeypatch, tmp_path)
         assert phrase in text
 
 
+@pytest.mark.parametrize("amount", ["10000", "abc"])
+def test_strategy_and_limits_show_directly_above_the_disclaimer(monkeypatch, tmp_path, amount):
+    at = run_app(monkeypatch, write_snapshot(tmp_path / "snapshot"), amount=amount)
+    titles = headers(at)
+    assert titles.index("How the strategy works and its limits") == titles.index("Disclaimer") - 1
+    text = markdown(at)
+    for phrase in ("three risk bands by volatility", "at most two from one sector", "at least three sectors",
+                   "fixed weights", "one year of prices", "past results do not predict future ones",
+                   "chosen and measured on the same year, which flatters the results", "successful today",
+                   "limited diversification", "Volatility is the only risk measure",
+                   "Fees, taxes and how stocks move together are ignored"):
+        assert phrase in text
+    assert text.index("Volatility is the only risk measure") < text.index("Educational only")
+
+
 def test_missing_snapshot_shows_fetch_instructions(monkeypatch, tmp_path):
     at = run_app(monkeypatch, tmp_path / "missing")
     assert len(at.error) == 1 and "python scripts/fetch_snapshot.py" in at.error[0].value

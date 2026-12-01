@@ -22,6 +22,7 @@ It is a teaching project: there is no trading, no login and no live data, and th
 - A rule-based explanation of why each stock was selected and how the risk profile affected the result.
 - Equal-weight comparison: the same four stocks at 25% each.
 - Scenario: every holding falls 10%, showing each holding's value, the total loss and the remaining value.
+- A short fixed text on how the strategy works and its limits, shown above the disclaimer.
 - Clear inline error messages for invalid amounts, and a clear message if the price snapshot is missing.
 - Runs offline: the app makes no network calls at runtime; it reads a local snapshot.
 

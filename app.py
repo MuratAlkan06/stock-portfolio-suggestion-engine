@@ -1,4 +1,5 @@
-"""Streamlit page (UI layer): inputs, stock analysis, suggested portfolio, comparison, scenario, disclaimer.
+"""Streamlit page (UI layer): inputs, stock analysis, suggested portfolio, comparison, scenario, strategy and limits,
+disclaimer.
 
 Run from the repository root:  streamlit run app.py
 """
@@ -106,6 +107,21 @@ def show_suggestion(table, amount, profile):
              "leftover cents so the values add up to the remaining value exactly.")
 
 
+def show_strategy_and_limits():
+    st.header("How the strategy works and its limits")
+    st.write("The 20 stocks are split into three risk bands by volatility, and the chosen risk profile picks the band. "
+             "Inside that band, stocks are taken by historical return over the year, highest first, until there are "
+             "four, with at most two from one sector and at least three sectors in all. If the band cannot give four "
+             "stocks this way, the nearest stocks by volatility are added to it. Each profile has its own fixed "
+             "weights.")
+    st.markdown("Limits:\n\n"
+                "- It uses one year of prices, and past results do not predict future ones.\n"
+                "- The stocks are chosen and measured on the same year, which flatters the results.\n"
+                "- The 20 stocks are large companies that are successful today.\n"
+                "- Four stocks from at least three sectors is limited diversification.\n"
+                "- Volatility is the only risk measure. Fees, taxes and how stocks move together are ignored.")
+
+
 def show_disclaimer(metadata):
     window = metadata["window"]
     st.header("Disclaimer")
@@ -136,4 +152,5 @@ profile = st.selectbox("Risk profile", PROFILES)
 show_analysis(table)
 if amount is not None:
     show_suggestion(table, amount, profile)
+show_strategy_and_limits()
 show_disclaimer(metadata)
