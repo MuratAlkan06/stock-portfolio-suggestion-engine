@@ -209,10 +209,11 @@ The single Streamlit page; run it with `streamlit run app.py`. It is a script, n
 order it shows: title and description, the amount text field and the profile select box, the stock analysis table,
 then (only for a valid amount) the suggestion (columns Ticker, Weight, Allocation, Historical return, Sector,
 Company), why these stocks, how the profile affected the result, the equal-weight comparison and the 10% scenario,
-and finally the disclaimer with data source, window and download date. The title is the only level-1 heading; every
-section has a level-2 heading (`st.header`). An invalid amount shows an inline error under the amount field. A
-missing or invalid snapshot raises `SnapshotError`, the only exception the page catches for snapshot problems; it
-shows an error asking the user to run `python scripts/fetch_snapshot.py` and stops the page.
+then (for any amount) a fixed text on how the strategy works and its limits, and finally the disclaimer with data
+source, window and download date. The title is the only level-1 heading; every section has a level-2 heading
+(`st.header`). An invalid amount shows an inline error under the amount field. A missing or invalid snapshot raises
+`SnapshotError`, the only exception the page catches for snapshot problems; it shows an error asking the user to run
+`python scripts/fetch_snapshot.py` and stops the page.
 
 Page functions:
 
@@ -224,4 +225,5 @@ Page functions:
 | `percent(value)` | fraction | text such as `12.34%` |
 | `show_analysis(table)` | metrics table | draws the analysis table |
 | `show_suggestion(table, amount, profile)` | metrics table, Decimal amount, profile name | draws the suggestion, why these stocks, how the profile affected the result, the comparison and the scenario; shows an error instead if `select` raises `ValueError` |
+| `show_strategy_and_limits()` | none | draws the fixed text on how the strategy works and its limits |
 | `show_disclaimer(metadata)` | snapshot metadata | draws the disclaimer and data details |
