@@ -154,7 +154,7 @@ Educational only. This is not financial advice. Past performance does not predic
 
 - Report: [Stock_Portfolio_Suggestion_Engine_Report.pdf](docs/report/Stock_Portfolio_Suggestion_Engine_Report.pdf) ([.docx](docs/report/Stock_Portfolio_Suggestion_Engine_Report.docx))
 - Presentation: [Stock_Portfolio_Presentation.pdf](docs/slides/Stock_Portfolio_Presentation.pdf)
-- Loom video: (link to be added)
+- Loom video: [Project walkthrough](https://www.loom.com/share/e6e6ff1f380e4aba8482473e8e33de65)
 
 See also `AI_USE.md`, `docs/module_apis.md`, `docs/test_results.md`, `docs/calculation_verification.md` and
 `docs/screenshots/`.
