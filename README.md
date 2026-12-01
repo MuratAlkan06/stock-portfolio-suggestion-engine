@@ -28,7 +28,7 @@ It is a teaching project: there is no trading, no login and no live data, and th
 
 ## Setup
 
-Python 3.14 (tested with 3.14.6). Run every command from the repository root.
+Python 3.11 or newer (tested with 3.14.6). Run every command from the repository root.
 
 ```
 python3 -m venv .venv
@@ -62,7 +62,8 @@ Pinned in `requirements.txt`:
 | streamlit | 1.67.0 | the web page |
 | pytest | 9.2.0 | tests |
 
-Python version tested: 3.14.6.
+Python version tested: 3.14.6. The tests also pass on Python 3.11.18; 3.11 is the minimum because pandas 3.1.1
+needs it.
 
 ## Data source
 
